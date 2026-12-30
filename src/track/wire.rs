@@ -147,6 +147,15 @@ pub fn ten_second_spans(track: &Track) -> Vec<TenSecondSpan> {
 /// 之前我们多发了 `accuracy` / `hasAltitude` / `steps` 三个，
 /// 而 `stepDistance` 真机**全部为 0**——多出的字段比字段值不对
 /// 更容易被 schema 白名单挑出来。
+fn gps_pace_from_kmh(speed_kmh: f64) -> f64 {
+    if speed_kmh > 0.0 {
+        round_to(60.0 / speed_kmh, 4)
+    } else {
+        // No GPS speed reading; preserve the zero sentinel, never divide by zero.
+        0.0
+    }
+}
+
 pub fn conv_point(p: &GenPoint, start_ms: i64) -> Value {
     let (glat, glng) = bd09_to_gcj02(p.gLat, p.gLng);
     json!({
@@ -169,7 +178,9 @@ pub fn conv_point(p: &GenPoint, start_ms: i64) -> Value {
         "locationId": "",
         "queueNum": p.queueNum,
         "radius": round_to(p.radius, 2),
-        "speed": round_to(p.speed, 4),
+        // Android capture: avgSpeed is m/s, speed is decimal minutes/km.
+        // Keep generator/UI units unchanged and convert once at the wire boundary.
+        "speed": gps_pace_from_kmh(p.speed),
         "state": p.state,
         // 真机这个字段恒为 0.0（实测 1039/1039 个点）。原先按“累计量”填了
         // 非零值，但真机从不启用它，填非零反而是差异。

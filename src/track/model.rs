@@ -13,7 +13,9 @@ pub struct GenPoint {
     pub lng: f64,
     pub gLat: f64,
     pub gLng: f64,
+    /// Internal GPS instantaneous speed, km/h. The OBS boundary encodes min/km.
     pub speed: f64,
+    /// Segment average speed, m/s (also the OBS avgSpeed unit).
     pub avgSpeed: f64,
     pub radius: f64,
     pub accuracy: f64,
@@ -101,6 +103,13 @@ impl Track {
             (0, 0.0, 0, 0.0, 0);
         for point in &self.locations {
             Coordinate::new(point.gLat, point.gLng, point.accuracy)?;
+            if !point.speed.is_finite()
+                || point.speed < 0.0
+                || !point.avgSpeed.is_finite()
+                || point.avgSpeed < 0.0
+            {
+                return Err("轨迹速度必须是有限非负数（内部 speed=km/h，avgSpeed=m/s）".into());
+            }
             if point.totalTime < prev_time
                 || point.totalDis + 1e-6 < prev_dis
                 || point.steps < prev_steps
